@@ -10,7 +10,7 @@ class ParamSpec {
 }
 
 typedef Args = Map<String, Object?>;
-typedef ToolResult = Map<String, Object?>;
+typedef ToolOutput = Map<String, Object?>;
 
 /// One tool the model can call. Results are always JSON-able maps with an
 /// explicit `ok`; device failures become `{"ok":false,"reason":...}`.
@@ -20,7 +20,7 @@ class ToolSpec {
     required this.description,
     required this.params,
     required this.changesDevice,
-    required Future<ToolResult> Function(Args) run,
+    required Future<ToolOutput> Function(Args) run,
     String? Function(Args)? validate,
     String Function(Args)? confirmText,
   })  : _run = run,
@@ -31,7 +31,7 @@ class ToolSpec {
   final String description;
   final Map<String, ParamSpec> params;
   final bool changesDevice;
-  final Future<ToolResult> Function(Args) _run;
+  final Future<ToolOutput> Function(Args) _run;
   final String? Function(Args)? _validate;
   final String Function(Args)? _confirm;
 
@@ -48,7 +48,7 @@ class ToolSpec {
 
   String confirmText(Args args) => _confirm?.call(args) ?? 'Run $name?';
 
-  Future<ToolResult> run(Args args) async {
+  Future<ToolOutput> run(Args args) async {
     try {
       return await _run(args);
     } on DeviceException catch (e) {
