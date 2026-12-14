@@ -1,0 +1,21 @@
+# Firmware
+firmware/.pio/
+firmware/.vscode/
+
+# Flutter / Android
+app/build/
+app/.dart_tool/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/android/.gradle/
+app/android/local.properties
+*.iml
+
+# Secrets — never commit
+**/google-services.json
+*.keystore
+*.jks
+key.properties
+
+# Local tooling scratch
+.superpowers/
