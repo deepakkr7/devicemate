@@ -108,7 +108,7 @@ class ToolRegistry {
           return {
             'ok': true,
             'fan': on ? 'on' : 'off',
-            if (d != null) 'auto_off_after_s': d,
+            'auto_off_after_s': ?d,
             if (d != null) 'note': 'the device turns the fan off by itself',
           };
         },

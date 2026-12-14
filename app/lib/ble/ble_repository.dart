@@ -14,10 +14,9 @@ class BleRepository implements DeviceApi {
     this._t,
     this._q,
     this._store, {
-    required int Function() epochNow,
-    required String Function() newId,
-  })  : _epochNow = epochNow,
-        _newId = newId {
+    required this._epochNow,
+    required this._newId,
+  }) {
     _t.notifications(CharKey.reading).listen(_onReading);
     _t.notifications(CharKey.events).listen(_onEvent);
     _t.linkState.listen((s) {

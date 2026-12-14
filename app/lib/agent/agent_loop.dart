@@ -61,7 +61,7 @@ class AgentLoop {
       for (final c in m.calls) {
         onToolCall?.call(c.name);
         used.add(c.name);
-        results.add(ToolResult(c.name, await _runCall(c, confirm)));
+        results.add(ToolResult(c.name, await _runCall(c, confirm), id: c.id));
       }
       turn.add(ToolResultsMsg(results));
     }

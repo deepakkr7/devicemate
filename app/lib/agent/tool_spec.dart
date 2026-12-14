@@ -20,12 +20,10 @@ class ToolSpec {
     required this.description,
     required this.params,
     required this.changesDevice,
-    required Future<ToolOutput> Function(Args) run,
-    String? Function(Args)? validate,
-    String Function(Args)? confirmText,
-  })  : _run = run,
-        _validate = validate,
-        _confirm = confirmText;
+    required this._run,
+    this._validate,
+    this._confirmText,
+  });
 
   final String name;
   final String description;
@@ -33,7 +31,7 @@ class ToolSpec {
   final bool changesDevice;
   final Future<ToolOutput> Function(Args) _run;
   final String? Function(Args)? _validate;
-  final String Function(Args)? _confirm;
+  final String Function(Args)? _confirmText;
 
   /// null when the arguments are acceptable, else a short reason.
   String? validate(Args args) {
@@ -46,7 +44,7 @@ class ToolSpec {
     return _validate?.call(args);
   }
 
-  String confirmText(Args args) => _confirm?.call(args) ?? 'Run $name?';
+  String confirmText(Args args) => _confirmText?.call(args) ?? 'Run $name?';
 
   Future<ToolOutput> run(Args args) async {
     try {
