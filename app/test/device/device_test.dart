@@ -3,7 +3,7 @@ import 'package:devicemate/ble/ble_transport.dart';
 import 'package:devicemate/ble/protocol.dart';
 import 'package:devicemate/device/device_bloc.dart';
 import 'package:devicemate/device/device_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -143,5 +143,5 @@ void main() {
 
 /// A DeviceBloc frozen in one state, for widget tests.
 class _StaticDeviceBloc extends DeviceBloc {
-  _StaticDeviceBloc(DeviceState s, FakeDeviceApi api, FakeTransport t) : super(api, t, initial: s);
+  _StaticDeviceBloc(DeviceState s, super.api, super.t) : super(initial: s);
 }
