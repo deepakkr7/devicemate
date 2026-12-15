@@ -4,6 +4,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Firebase (Gemini chat) is optional: without google-services.json the app
+// builds and runs as a BLE monitor, and the chat says it is unavailable.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "dev.devicemate.devicemate"
     compileSdk = 37 // plugins (notifications, permissions) need 37
