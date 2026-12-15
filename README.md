@@ -66,7 +66,7 @@ app/        Flutter app (BLoC, flutter_blue_plus, firebase_ai, hive_ce)
 firmware/   ESP32 PlatformIO project (Arduino, NimBLE, ArduinoJson)
 hardware/   parts list and wiring
 shared/     GATT UUIDs (single source of truth; a test checks both sides)
-docs/       spec, plan, design decisions
+docs/       design spec, design decisions
 ```
 
 ## Setup
