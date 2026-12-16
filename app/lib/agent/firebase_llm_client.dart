@@ -1,4 +1,5 @@
 import 'package:firebase_ai/firebase_ai.dart';
+import 'package:flutter/foundation.dart';
 
 import 'agent_messages.dart';
 import 'llm_client.dart';
@@ -30,7 +31,9 @@ class FirebaseLlmClient implements LlmClient {
       res = await _model.generateContent(toContents(history));
     } on Object catch (e) {
       // Rate limits (429), network errors, App Check failures, blocked
-      // prompts: the UI shows one honest "unavailable" message for all.
+      // prompts: the UI shows one honest "unavailable" message for all, and
+      // the real cause goes to the log so it can be diagnosed.
+      debugPrint('Gemini request failed: $e');
       throw LlmUnavailable(e.toString());
     }
     final candidates = res.candidates;
