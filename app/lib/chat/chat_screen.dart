@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../agent/agent_loop.dart';
 import 'agent_bloc.dart';
+import 'tool_labels.dart';
 
 /// Spec §11, screen 2: messages, a chip per tool call, and a confirm card
 /// for every device-changing tool.
@@ -98,11 +99,25 @@ class _Bubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     if (item.kind == ChatKind.tool) {
+      final name = toolNameOf(item.text);
       return Align(
         alignment: Alignment.centerLeft,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
-          child: Chip(label: Text(item.text), visualDensity: VisualDensity.compact),
+          child: Chip(
+            visualDensity: VisualDensity.compact,
+            label: Text.rich(TextSpan(children: [
+              TextSpan(text: toolLabel(name)),
+              TextSpan(
+                text: ' · $name',
+                style: TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 12,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ])),
+          ),
         ),
       );
     }

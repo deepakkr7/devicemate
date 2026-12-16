@@ -73,9 +73,9 @@ class AgentBloc extends Bloc<AgentUiEvent, ChatState> {
         return _pending!.future;
       },
       onToolCall: (tool) {
-        final chip = '🔧 $tool';
-        emit(state.copyWith(items: [...state.items, ChatItem(ChatKind.tool, chip)]));
-        unawaited(_persist(ChatKind.tool, chip));
+        // The item keeps the raw tool name; the screen adds the label.
+        emit(state.copyWith(items: [...state.items, ChatItem(ChatKind.tool, tool)]));
+        unawaited(_persist(ChatKind.tool, tool));
       },
     );
     _history.addAll(result.newMessages);
