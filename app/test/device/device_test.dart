@@ -63,6 +63,15 @@ void main() {
     );
 
     blocTest<DeviceBloc, DeviceState>(
+      'link drop clears an old fan error',
+      setUp: () => api.connected = true,
+      build: () => DeviceBloc(api, transport, initial: const DeviceState(link: LinkState.connected, fanError: 'timeout')),
+      act: (b) => api.setConnected(false),
+      wait: const Duration(milliseconds: 10),
+      verify: (b) => expect(b.state.fanError, isNull),
+    );
+
+    blocTest<DeviceBloc, DeviceState>(
       'scan lists hits',
       build: () => DeviceBloc(api, transport),
       act: (b) => b.add(const ScanRequested()),
@@ -80,6 +89,38 @@ void main() {
       },
       wait: const Duration(milliseconds: 10),
       verify: (b) => expect(b.state.awayEvents, 0),
+    );
+
+    const fanOff = DeviceState(link: LinkState.connected, reading: Reading(t: null, h: null, ts: -1, fanOn: false, err: 'sensor_read_failed'));
+
+    blocTest<DeviceBloc, DeviceState>(
+      'fan request sends set_output and shows the acked state',
+      setUp: () => api.connected = true,
+      build: () => DeviceBloc(api, transport, initial: fanOff),
+      act: (b) => b.add(const FanSetRequested(true)),
+      wait: const Duration(milliseconds: 10),
+      verify: (b) {
+        expect(api.calls, contains('setOutput(on:true,durationS:null)'));
+        expect(b.state.reading!.fanOn, isTrue);
+        expect(b.state.reading!.err, 'sensor_read_failed');
+        expect(b.state.fanBusy, isFalse);
+        expect(b.state.fanError, isNull);
+      },
+    );
+
+    blocTest<DeviceBloc, DeviceState>(
+      'failed fan request keeps the old state and reports why',
+      setUp: () => api
+        ..connected = true
+        ..failWith = 'timeout',
+      build: () => DeviceBloc(api, transport, initial: fanOff),
+      act: (b) => b.add(const FanSetRequested(true)),
+      wait: const Duration(milliseconds: 10),
+      verify: (b) {
+        expect(b.state.reading!.fanOn, isFalse);
+        expect(b.state.fanBusy, isFalse);
+        expect(b.state.fanError, 'timeout');
+      },
     );
   });
 
@@ -132,6 +173,53 @@ void main() {
       await pump(tester, const DeviceState(link: LinkState.connected, reading: Reading(t: 20, h: 50, ts: 1, fanOn: false)));
       expect(find.textContaining('while you were away'), findsNothing);
       expect(find.text('50 %'), findsOneWidget);
+    });
+
+    testWidgets('fan button asks to confirm; Cancel sends nothing', (tester) async {
+      api.connected = true;
+      await pump(tester, connected);
+      await tester.tap(find.text('Turn on'));
+      await tester.pumpAndSettle();
+      expect(find.text('Turn ON fan?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Turn ON fan?'), findsNothing);
+      expect(api.calls.where((c) => c.startsWith('setOutput')), isEmpty);
+      expect(find.text('OFF'), findsOneWidget);
+    });
+
+    testWidgets('confirming the fan button switches the fan', (tester) async {
+      api.connected = true;
+      await pump(tester, connected);
+      await tester.tap(find.text('Turn on'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+      expect(api.calls, contains('setOutput(on:true,durationS:null)'));
+      expect(find.text('ON'), findsOneWidget);
+      expect(find.text('Turn off'), findsOneWidget);
+    });
+
+    testWidgets('fan button works while the sensor is failing', (tester) async {
+      await pump(
+        tester,
+        const DeviceState(
+          link: LinkState.connected,
+          reading: Reading(t: null, h: null, ts: -1, fanOn: true, err: 'sensor_read_failed'),
+        ),
+      );
+      expect(find.text('Turn off'), findsOneWidget);
+    });
+
+    testWidgets('fan error is shown', (tester) async {
+      await pump(tester, connected.copyWith(fanError: () => 'timeout'));
+      expect(find.text("Couldn't switch the fan (timeout)."), findsOneWidget);
+    });
+
+    testWidgets('no fan button before the first reading', (tester) async {
+      await pump(tester, const DeviceState(link: LinkState.connected));
+      expect(find.text('Turn on'), findsNothing);
+      expect(find.text('Turn off'), findsNothing);
     });
 
     testWidgets('plural alerts', (tester) async {

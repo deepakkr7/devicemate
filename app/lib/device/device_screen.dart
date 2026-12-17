@@ -97,11 +97,23 @@ class _LiveCard extends StatelessWidget {
             const SizedBox(height: 12),
             Row(children: [
               const Text('Fan  '),
-              if (r != null)
-                Chip(label: Text(r.fanOn ? 'ON' : 'OFF'))
-              else
+              if (r != null) ...[
+                Text(r.fanOn ? 'ON' : 'OFF', style: text.titleMedium),
+                const Spacer(),
+                FilledButton.tonalIcon(
+                  onPressed: state.fanBusy ? null : () => _confirmFan(context, !r.fanOn),
+                  icon: const Icon(Icons.power_settings_new),
+                  label: Text(state.fanBusy ? 'Switching…' : (r.fanOn ? 'Turn off' : 'Turn on')),
+                ),
+              ] else
                 const Text('—'),
             ]),
+            if (state.fanError != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text("Couldn't switch the fan (${state.fanError}).",
+                    style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              ),
             const SizedBox(height: 8),
             Text('Rules: ${state.activeRules} active · enforced on device ✓'),
             if (away > 0) ...[
@@ -130,6 +142,22 @@ class _LiveCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Same rule as in chat: nothing changes the device without a Confirm.
+Future<void> _confirmFan(BuildContext context, bool on) async {
+  final bloc = context.read<DeviceBloc>();
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(on ? 'Turn ON fan?' : 'Turn OFF fan?'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Confirm')),
+      ],
+    ),
+  );
+  if (ok == true) bloc.add(FanSetRequested(on));
 }
 
 class _Disconnected extends StatelessWidget {

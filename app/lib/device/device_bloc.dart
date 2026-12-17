@@ -33,6 +33,12 @@ class RulesChanged extends DeviceUiEvent {
   const RulesChanged();
 }
 
+/// The user confirmed switching the fan from the Device screen.
+class FanSetRequested extends DeviceUiEvent {
+  const FanSetRequested(this.on);
+  final bool on;
+}
+
 class _Link extends DeviceUiEvent {
   const _Link(this.state);
   final LinkState state;
@@ -57,6 +63,8 @@ class DeviceState {
     this.activeRules = 0,
     this.awayEvents = 0,
     this.error,
+    this.fanBusy = false,
+    this.fanError,
   });
 
   final LinkState link;
@@ -67,6 +75,12 @@ class DeviceState {
   final int awayEvents;
   final String? error;
 
+  /// A fan command is in flight.
+  final bool fanBusy;
+
+  /// Why the last fan command failed, if it did.
+  final String? fanError;
+
   DeviceState copyWith({
     LinkState? link,
     List<ScanHit>? hits,
@@ -75,6 +89,8 @@ class DeviceState {
     int? activeRules,
     int? awayEvents,
     String? Function()? error,
+    bool? fanBusy,
+    String? Function()? fanError,
   }) =>
       DeviceState(
         link: link ?? this.link,
@@ -84,6 +100,8 @@ class DeviceState {
         activeRules: activeRules ?? this.activeRules,
         awayEvents: awayEvents ?? this.awayEvents,
         error: error != null ? error() : this.error,
+        fanBusy: fanBusy ?? this.fanBusy,
+        fanError: fanError != null ? fanError() : this.fanError,
       );
 }
 
@@ -95,6 +113,7 @@ class DeviceBloc extends Bloc<DeviceUiEvent, DeviceState> {
     on<DisconnectRequested>((e, emit) => _api.disconnect());
     on<AwayBannerDismissed>((e, emit) => emit(state.copyWith(awayEvents: 0)));
     on<RulesChanged>((e, emit) => _refreshRules(emit));
+    on<FanSetRequested>(_onFan);
     on<_Link>(_onLink);
     on<_ReadingArrived>((e, emit) => emit(state.copyWith(reading: () => e.reading)));
     _subs
@@ -142,9 +161,26 @@ class DeviceBloc extends Bloc<DeviceUiEvent, DeviceState> {
     }
   }
 
+  Future<void> _onFan(FanSetRequested e, Emitter<DeviceState> emit) async {
+    if (state.fanBusy) return;
+    emit(state.copyWith(fanBusy: true, fanError: () => null));
+    try {
+      await _api.setOutput(on: e.on);
+      // The device acked the new state; show it now instead of waiting up to
+      // 2 s for the next reading.
+      final r = state.reading;
+      emit(state.copyWith(
+        fanBusy: false,
+        reading: () => r == null ? null : Reading(t: r.t, h: r.h, ts: r.ts, fanOn: e.on, err: r.err),
+      ));
+    } on DeviceException catch (err) {
+      emit(state.copyWith(fanBusy: false, fanError: () => err.reason));
+    }
+  }
+
   void _onLink(_Link e, Emitter<DeviceState> emit) {
     if (e.state == LinkState.disconnected) {
-      emit(state.copyWith(link: LinkState.disconnected, reading: () => null));
+      emit(state.copyWith(link: LinkState.disconnected, reading: () => null, fanError: () => null));
     } else if (e.state == LinkState.connected && state.link != LinkState.connected) {
       emit(state.copyWith(link: LinkState.connected));
     }
