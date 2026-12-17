@@ -106,7 +106,9 @@ class DeviceState {
 }
 
 class DeviceBloc extends Bloc<DeviceUiEvent, DeviceState> {
-  DeviceBloc(this._api, this._transport, {DeviceState initial = const DeviceState()}) : super(initial) {
+  DeviceBloc(this._api, this._transport,
+      {DeviceState initial = const DeviceState(), this._scanFor = const Duration(seconds: 8)})
+      : super(initial) {
     on<ScanRequested>(_onScan);
     on<_Hits>((e, emit) => emit(state.copyWith(hits: e.hits)));
     on<DeviceChosen>(_onChosen);
@@ -123,18 +125,33 @@ class DeviceBloc extends Bloc<DeviceUiEvent, DeviceState> {
 
   final DeviceApi _api;
   final BleTransport _transport;
+  final Duration _scanFor;
   final _subs = <StreamSubscription<Object?>>[];
   StreamSubscription<List<ScanHit>>? _scan;
 
   Future<void> _onScan(ScanRequested e, Emitter<DeviceState> emit) async {
     await _scan?.cancel();
     emit(state.copyWith(scanning: true, hits: const [], error: () => null));
-    _scan = _transport.scan().listen(
+    final failed = Completer<bool>();
+    final timer = Timer(_scanFor, () {
+      if (!failed.isCompleted) failed.complete(false);
+    });
+    final scan = _transport.scan().listen(
           (h) => add(_Hits(h)),
-          onError: (Object err) => addError(err),
+          onError: (Object err) {
+            if (!failed.isCompleted) failed.complete(true);
+          },
         );
-    await Future<void>.delayed(const Duration(seconds: 8));
-    emit(state.copyWith(scanning: false));
+    _scan = scan;
+    if (await failed.future) {
+      timer.cancel();
+      await scan.cancel();
+      emit(state.copyWith(scanning: false, error: () => 'scan_failed'));
+      return;
+    }
+    // Say so when nothing turned up, unless the user already picked a device.
+    final nothing = state.hits.isEmpty && state.link == LinkState.disconnected;
+    emit(state.copyWith(scanning: false, error: nothing ? () => 'none_found' : null));
   }
 
   Future<void> _onChosen(DeviceChosen e, Emitter<DeviceState> emit) async {

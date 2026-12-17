@@ -80,6 +80,30 @@ void main() {
     );
 
     blocTest<DeviceBloc, DeviceState>(
+      'a scan that finds nothing says so',
+      setUp: () => transport.scanHits = const [],
+      build: () => DeviceBloc(api, transport, scanFor: const Duration(milliseconds: 5)),
+      act: (b) => b.add(const ScanRequested()),
+      wait: const Duration(milliseconds: 20),
+      verify: (b) {
+        expect(b.state.scanning, isFalse);
+        expect(b.state.error, 'none_found');
+      },
+    );
+
+    blocTest<DeviceBloc, DeviceState>(
+      'a failed scan stops and says so',
+      setUp: () => transport.scanError = Exception('adapter off'),
+      build: () => DeviceBloc(api, transport, scanFor: const Duration(seconds: 5)),
+      act: (b) => b.add(const ScanRequested()),
+      wait: const Duration(milliseconds: 20),
+      verify: (b) {
+        expect(b.state.scanning, isFalse);
+        expect(b.state.error, 'scan_failed');
+      },
+    );
+
+    blocTest<DeviceBloc, DeviceState>(
       'dismissing the banner clears awayEvents',
       build: () => DeviceBloc(api, transport),
       act: (b) async {
@@ -125,12 +149,41 @@ void main() {
   });
 
   group('screen', () {
+    var prep = BlePrep.ready;
+    setUp(() => prep = BlePrep.ready);
+
     Future<void> pump(WidgetTester tester, DeviceState state) => tester.pumpWidget(MaterialApp(
           home: BlocProvider<DeviceBloc>(
             create: (_) => _StaticDeviceBloc(state, api, transport),
-            child: DeviceScreen(ensurePermissions: () async => true, onOpenAlerts: () {}),
+            child: DeviceScreen(prepareBle: () async => prep, onOpenAlerts: () {}),
           ),
         ));
+
+    testWidgets('Bluetooth off: scan explains instead of doing nothing', (tester) async {
+      prep = BlePrep.bluetoothOff;
+      await pump(tester, const DeviceState());
+      await tester.tap(find.text('Scan for DeviceMate'));
+      await tester.pump();
+      expect(find.text('Bluetooth is off. Turn it on to find the device.'), findsOneWidget);
+    });
+
+    testWidgets('permission denied: scan explains', (tester) async {
+      prep = BlePrep.permissionDenied;
+      await pump(tester, const DeviceState());
+      await tester.tap(find.text('Scan for DeviceMate'));
+      await tester.pump();
+      expect(find.text('Bluetooth permission is needed to find the device.'), findsOneWidget);
+    });
+
+    testWidgets('empty scan is explained', (tester) async {
+      await pump(tester, const DeviceState(error: 'none_found'));
+      expect(find.text('No DeviceMate found nearby. Is the board powered on and close by?'), findsOneWidget);
+    });
+
+    testWidgets('scan failure is explained', (tester) async {
+      await pump(tester, const DeviceState(error: 'scan_failed'));
+      expect(find.text('Scan failed. Check that Bluetooth is on and try again.'), findsOneWidget);
+    });
 
     const connected = DeviceState(
       link: LinkState.connected,

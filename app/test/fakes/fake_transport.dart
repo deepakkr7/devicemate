@@ -45,9 +45,15 @@ class FakeTransport implements BleTransport {
   @override
   LinkState get current => _current;
 
+  /// What the next scan finds; set [scanError] to make it fail instead.
+  List<ScanHit> scanHits = const [ScanHit(id: 'AA:BB', name: 'DeviceMate', rssi: -50)];
+  Object? scanError;
+
   @override
-  Stream<List<ScanHit>> scan({Duration timeout = const Duration(seconds: 8)}) =>
-      Stream.value([const ScanHit(id: 'AA:BB', name: 'DeviceMate', rssi: -50)]);
+  Stream<List<ScanHit>> scan({Duration timeout = const Duration(seconds: 8)}) {
+    final e = scanError;
+    return e != null ? Stream.error(e) : Stream.value(scanHits);
+  }
 
   @override
   Future<void> connect(String deviceId) async {

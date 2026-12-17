@@ -5,12 +5,16 @@ import '../ble/ble_transport.dart';
 import '../ble/protocol.dart';
 import 'device_bloc.dart';
 
+/// Whether the phone is ready to scan.
+enum BlePrep { ready, permissionDenied, bluetoothOff }
+
 /// Spec §11, screen 1: scan → connect → live card. Never shows a value the
 /// device did not just send.
 class DeviceScreen extends StatelessWidget {
-  const DeviceScreen({super.key, required this.ensurePermissions, required this.onOpenAlerts});
+  const DeviceScreen({super.key, required this.prepareBle, required this.onOpenAlerts});
 
-  final Future<bool> Function() ensurePermissions;
+  /// Asks for permissions and for Bluetooth to be turned on.
+  final Future<BlePrep> Function() prepareBle;
   final VoidCallback onOpenAlerts;
 
   @override
@@ -31,7 +35,7 @@ class DeviceScreen extends StatelessWidget {
           body: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              if (connected) _LiveCard(state: s, onOpenAlerts: onOpenAlerts) else _Disconnected(state: s, ensurePermissions: ensurePermissions),
+              if (connected) _LiveCard(state: s, onOpenAlerts: onOpenAlerts) else _Disconnected(state: s, prepareBle: prepareBle),
               if (s.error != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
@@ -47,6 +51,8 @@ class DeviceScreen extends StatelessWidget {
   static String _errorText(String reason) => switch (reason) {
         'not_a_devicemate' => 'That device is not a DeviceMate.',
         'device_disconnected' => 'Could not connect. Is the device on and in range?',
+        'none_found' => 'No DeviceMate found nearby. Is the board powered on and close by?',
+        'scan_failed' => 'Scan failed. Check that Bluetooth is on and try again.',
         _ => 'Could not connect ($reason).',
       };
 }
@@ -161,9 +167,9 @@ Future<void> _confirmFan(BuildContext context, bool on) async {
 }
 
 class _Disconnected extends StatelessWidget {
-  const _Disconnected({required this.state, required this.ensurePermissions});
+  const _Disconnected({required this.state, required this.prepareBle});
   final DeviceState state;
-  final Future<bool> Function() ensurePermissions;
+  final Future<BlePrep> Function() prepareBle;
 
   @override
   Widget build(BuildContext context) {
@@ -180,11 +186,14 @@ class _Disconnected extends StatelessWidget {
           onPressed: state.scanning || state.link == LinkState.connecting
               ? null
               : () async {
-                  if (await ensurePermissions()) {
+                  final prep = await prepareBle();
+                  if (prep == BlePrep.ready) {
                     bloc.add(const ScanRequested());
                   } else if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                      content: Text('Bluetooth permission is needed to find the device.'),
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text(prep == BlePrep.bluetoothOff
+                          ? 'Bluetooth is off. Turn it on to find the device.'
+                          : 'Bluetooth permission is needed to find the device.'),
                     ));
                   }
                 },

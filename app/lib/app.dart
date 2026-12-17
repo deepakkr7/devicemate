@@ -1,3 +1,4 @@
+import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -12,9 +13,24 @@ import 'monitoring/battery_prompt.dart';
 import 'rules/rules_bloc.dart';
 import 'rules/rules_screen.dart';
 
-Future<bool> ensureBlePermissions() async {
+/// Before a scan: ask for the Bluetooth permissions, then, if Bluetooth is
+/// off, show Android's "turn on Bluetooth?" dialog.
+Future<BlePrep> prepareBle() async {
   final res = await [Permission.bluetoothScan, Permission.bluetoothConnect].request();
-  return res.values.every((s) => s.isGranted || s.isLimited);
+  if (!res.values.every((s) => s.isGranted || s.isLimited)) return BlePrep.permissionDenied;
+
+  final now = await FlutterBluePlus.adapterState
+      .firstWhere((s) => s != BluetoothAdapterState.unknown)
+      .timeout(const Duration(seconds: 3), onTimeout: () => BluetoothAdapterState.unknown);
+  if (now == BluetoothAdapterState.on) return BlePrep.ready;
+  try {
+    // Shows the system dialog and waits for the adapter to come on; throws
+    // if the user taps Deny.
+    await FlutterBluePlus.turnOn(timeout: 30);
+    return BlePrep.ready;
+  } on Object {
+    return BlePrep.bluetoothOff;
+  }
 }
 
 /// Bottom-nav shell: Device · Chat · Rules. Blocs are provided by main.dart.
@@ -54,7 +70,7 @@ class _ShellState extends State<_Shell> {
           index: _tab,
           children: [
             DeviceScreen(
-              ensurePermissions: ensureBlePermissions,
+              prepareBle: prepareBle,
               onOpenAlerts: () {
                 context.read<RulesBloc>().add(const RulesRefreshed());
                 setState(() => _tab = 2);
